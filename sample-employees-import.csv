@@ -1,0 +1,31 @@
+const Employee = require("../models/Employee");
+
+/**
+ * Walks up the reporting chain starting at managerId to make sure
+ * employeeId never appears as one of its own ancestors (which would
+ * create a circular reporting loop).
+ */
+const wouldCreateCycle = async (employeeId, newManagerId) => {
+  if (!newManagerId) return false;
+  if (String(employeeId) === String(newManagerId)) return true;
+
+  let currentId = newManagerId;
+  const visited = new Set();
+
+  while (currentId) {
+    if (visited.has(String(currentId))) break; // already-corrupt data, stop
+    visited.add(String(currentId));
+
+    if (String(currentId) === String(employeeId)) {
+      return true;
+    }
+
+    const current = await Employee.findById(currentId).select("reportingManager");
+    if (!current) break;
+    currentId = current.reportingManager;
+  }
+
+  return false;
+};
+
+module.exports = { wouldCreateCycle };

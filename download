@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+  body {
+    @apply bg-paper text-ink-900 font-body antialiased dark:bg-ink-900 dark:text-ink-100;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+  :focus-visible {
+    outline: 2px solid #E8A33D;
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: #F4D392;
+  }
+}
+
+@layer utilities {
+  .card {
+    @apply rounded-xl border border-ink-100 bg-white shadow-card dark:border-ink-700 dark:bg-ink-800;
+  }
+  .label-eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-ink-400;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

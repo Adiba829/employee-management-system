@@ -1,0 +1,206 @@
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useEffect } from "react";
+import { Employee, ManagerRef, Role } from "@/types";
+
+const baseSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters").max(100),
+  email: z.string().email("Enter a valid email address"),
+  password: z.string().optional().or(z.literal("")),
+  phone: z.string().regex(/^[0-9]{10}$/, "Phone number must be exactly 10 digits"),
+  department: z.string().min(1, "Department is required"),
+  designation: z.string().min(1, "Designation is required"),
+  salary: z.coerce.number().min(0, "Salary must be a positive number"),
+  joiningDate: z.string().min(1, "Joining date is required"),
+  status: z.enum(["active", "inactive"]),
+  role: z.enum(["super_admin", "hr_manager", "employee"]),
+  reportingManager: z.string().optional().or(z.literal("")),
+  profileImage: z.string().optional().or(z.literal("")),
+});
+
+export type EmployeeFormValues = z.infer<typeof baseSchema>;
+
+interface Props {
+  mode: "create" | "edit";
+  defaultValues?: Partial<Employee>;
+  managers: ManagerRef[];
+  currentUserRole: Role;
+  isSelf: boolean;
+  submitting: boolean;
+  onSubmit: (values: EmployeeFormValues) => void;
+}
+
+const DEPARTMENTS = ["Engineering", "Human Resources", "Sales", "Marketing", "Finance", "Operations", "Executive"];
+
+const EmployeeForm = ({ mode, defaultValues, managers, currentUserRole, isSelf, submitting, onSubmit }: Props) => {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<EmployeeFormValues>({
+    resolver: zodResolver(baseSchema),
+    defaultValues: {
+      name: defaultValues?.name || "",
+      email: defaultValues?.email || "",
+      password: "",
+      phone: defaultValues?.phone || "",
+      department: defaultValues?.department || DEPARTMENTS[0],
+      designation: defaultValues?.designation || "",
+      salary: defaultValues?.salary || 0,
+      joiningDate: defaultValues?.joiningDate ? defaultValues.joiningDate.slice(0, 10) : "",
+      status: defaultValues?.status || "active",
+      role: defaultValues?.role || "employee",
+      reportingManager:
+        typeof defaultValues?.reportingManager === "object" && defaultValues?.reportingManager
+          ? defaultValues.reportingManager._id
+          : (defaultValues?.reportingManager as string) || "",
+      profileImage: defaultValues?.profileImage || "",
+    },
+  });
+
+  useEffect(() => {
+    if (defaultValues) {
+      reset({
+        name: defaultValues.name || "",
+        email: defaultValues.email || "",
+        password: "",
+        phone: defaultValues.phone || "",
+        department: defaultValues.department || DEPARTMENTS[0],
+        designation: defaultValues.designation || "",
+        salary: defaultValues.salary || 0,
+        joiningDate: defaultValues.joiningDate ? defaultValues.joiningDate.slice(0, 10) : "",
+        status: defaultValues.status || "active",
+        role: defaultValues.role || "employee",
+        reportingManager:
+          typeof defaultValues.reportingManager === "object" && defaultValues.reportingManager
+            ? defaultValues.reportingManager._id
+            : (defaultValues.reportingManager as string) || "",
+        profileImage: defaultValues.profileImage || "",
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultValues?._id]);
+
+  // An "employee" editing their own profile may only touch phone + profile image.
+  const restrictedSelfEdit = currentUserRole === "employee" && isSelf;
+  const fieldDisabled = restrictedSelfEdit;
+  const canAssignSuperAdmin = currentUserRole === "super_admin";
+  const canEditReportingManager = currentUserRole === "super_admin" || currentUserRole === "hr_manager";
+
+  const inputClass =
+    "w-full rounded-lg border border-ink-100 bg-white px-3 py-2 text-sm text-ink-900 outline-none transition focus:border-brand-400 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400 dark:border-ink-600 dark:bg-ink-800 dark:text-white dark:disabled:bg-ink-700/50";
+  const labelClass = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-400";
+  const errorClass = "mt-1 text-xs text-rose-500";
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="card grid grid-cols-1 gap-5 p-6 sm:grid-cols-2">
+      <div>
+        <label className={labelClass}>Full Name</label>
+        <input {...register("name")} disabled={fieldDisabled} className={inputClass} placeholder="e.g. Priya Nair" />
+        {errors.name && <p className={errorClass}>{errors.name.message}</p>}
+      </div>
+
+      <div>
+        <label className={labelClass}>Email Address</label>
+        <input {...register("email")} disabled={fieldDisabled} className={inputClass} placeholder="name@company.com" />
+        {errors.email && <p className={errorClass}>{errors.email.message}</p>}
+      </div>
+
+      {mode === "create" && (
+        <div>
+          <label className={labelClass}>Temporary Password</label>
+          <input {...register("password")} type="password" className={inputClass} placeholder="Min. 6 characters" />
+          {errors.password && <p className={errorClass}>{errors.password.message}</p>}
+        </div>
+      )}
+
+      <div>
+        <label className={labelClass}>Phone Number</label>
+        <input {...register("phone")} className={inputClass} placeholder="10 digit number" />
+        {errors.phone && <p className={errorClass}>{errors.phone.message}</p>}
+      </div>
+
+      <div>
+        <label className={labelClass}>Department</label>
+        <select {...register("department")} disabled={fieldDisabled} className={inputClass}>
+          {DEPARTMENTS.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+        {errors.department && <p className={errorClass}>{errors.department.message}</p>}
+      </div>
+
+      <div>
+        <label className={labelClass}>Designation</label>
+        <input {...register("designation")} disabled={fieldDisabled} className={inputClass} placeholder="e.g. Frontend Developer" />
+        {errors.designation && <p className={errorClass}>{errors.designation.message}</p>}
+      </div>
+
+      <div>
+        <label className={labelClass}>Salary (Annual)</label>
+        <input {...register("salary")} type="number" step="1000" disabled={fieldDisabled} className={inputClass} />
+        {errors.salary && <p className={errorClass}>{errors.salary.message}</p>}
+      </div>
+
+      <div>
+        <label className={labelClass}>Joining Date</label>
+        <input {...register("joiningDate")} type="date" disabled={fieldDisabled} className={inputClass} />
+        {errors.joiningDate && <p className={errorClass}>{errors.joiningDate.message}</p>}
+      </div>
+
+      <div>
+        <label className={labelClass}>Status</label>
+        <select {...register("status")} disabled={fieldDisabled} className={inputClass}>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </div>
+
+      <div>
+        <label className={labelClass}>Role</label>
+        <select {...register("role")} disabled={fieldDisabled || currentUserRole === "employee"} className={inputClass}>
+          <option value="employee">Employee</option>
+          <option value="hr_manager">HR Manager</option>
+          <option value="super_admin" disabled={!canAssignSuperAdmin}>
+            Super Admin {canAssignSuperAdmin ? "" : "(Super Admin only)"}
+          </option>
+        </select>
+      </div>
+
+      <div>
+        <label className={labelClass}>Reporting Manager</label>
+        <select {...register("reportingManager")} disabled={fieldDisabled || !canEditReportingManager} className={inputClass}>
+          <option value="">No manager (top of hierarchy)</option>
+          {managers
+            .filter((m) => m._id !== defaultValues?._id)
+            .map((m) => (
+              <option key={m._id} value={m._id}>
+                {m.name} · {m.designation}
+              </option>
+            ))}
+        </select>
+      </div>
+
+      <div>
+        <label className={labelClass}>Profile Image URL</label>
+        <input {...register("profileImage")} className={inputClass} placeholder="https://..." />
+      </div>
+
+      <div className="sm:col-span-2 flex justify-end gap-3 border-t border-ink-100 pt-5 dark:border-ink-700">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-500 disabled:opacity-60"
+        >
+          {submitting ? "Saving..." : mode === "create" ? "Create Employee" : "Save Changes"}
+        </button>
+      </div>
+    </form>
+  );
+};
+
+export default EmployeeForm;

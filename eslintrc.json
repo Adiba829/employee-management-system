@@ -1,0 +1,44 @@
+import { useEffect, useState } from "react";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import Layout from "@/components/Layout";
+import OrgTree from "@/components/OrgTree";
+import { api, getErrorMessage } from "@/lib/api";
+import { OrgNode } from "@/types";
+
+function OrganizationContent() {
+  const [tree, setTree] = useState<OrgNode[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await api.get("/organization/tree");
+        setTree(data.tree);
+      } catch (err) {
+        setError(getErrorMessage(err));
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  return (
+    <Layout title="Organization Chart">
+      <p className="mb-5 text-sm text-ink-400">
+        Reporting lines across the company. Click any card to open that employee&rsquo;s record.
+      </p>
+      {loading && <p className="text-sm text-ink-400">Building tree...</p>}
+      {error && <p className="text-sm text-rose-500">{error}</p>}
+      {!loading && !error && <OrgTree tree={tree} />}
+    </Layout>
+  );
+}
+
+export default function OrganizationPage() {
+  return (
+    <ProtectedRoute allow={["super_admin", "hr_manager"]}>
+      <OrganizationContent />
+    </ProtectedRoute>
+  );
+}
